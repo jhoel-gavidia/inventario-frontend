@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { getUsers } from "../services/user-service";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getUsers, type GetUsersParams } from "../services/user-service";
 import type { User } from "../types/user";
 
 export const usersQueryKey = ["usuarios"] as const;
@@ -21,10 +21,13 @@ interface UseUsersReturn {
   refreshUsers: () => Promise<void>;
 }
 
-export function useUsers(): UseUsersReturn {
+export function useUsers(params?: GetUsersParams): UseUsersReturn {
+  const queryClient = useQueryClient();
+  const queryKey = params ? [...usersQueryKey, params] : usersQueryKey;
+
   const query = useQuery({
-    queryKey: usersQueryKey,
-    queryFn: getUsers,
+    queryKey,
+    queryFn: () => getUsers(params),
     retry: false,
   });
 
@@ -33,7 +36,7 @@ export function useUsers(): UseUsersReturn {
     isLoading: query.isLoading,
     error: getQueryError(query.error),
     refreshUsers: async () => {
-      await query.refetch();
+      await queryClient.invalidateQueries({ queryKey: usersQueryKey });
     },
   };
 }

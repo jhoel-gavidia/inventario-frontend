@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { getProducts } from "../services/product-service";
+import { getProducts, type GetProductsParams } from "../services/product-service";
 import type { Product } from "../types/product";
 
 export const productsQueryKey = ["productos"] as const;
@@ -24,12 +24,13 @@ interface UseProductsReturn {
   refreshProducts: () => Promise<void>;
 }
 
-export function useProducts(): UseProductsReturn {
+export function useProducts(params?: GetProductsParams): UseProductsReturn {
   const queryClient = useQueryClient();
+  const queryKey = params ? [...productsQueryKey, params] : productsQueryKey;
 
   const query = useQuery({
-    queryKey: productsQueryKey,
-    queryFn: getProducts,
+    queryKey,
+    queryFn: () => getProducts(params),
     retry: false,
   });
 

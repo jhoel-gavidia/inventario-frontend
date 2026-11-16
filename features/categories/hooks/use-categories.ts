@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { getCategories } from "../services/category-service";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCategories, type GetCategoriesParams } from "../services/category-service";
 import type { Category } from "../../categories/types/category";
 
 export const categoriesQueryKey = ["categorias"] as const;
@@ -21,10 +21,13 @@ interface UseCategoriesReturn {
   refreshCategories: () => Promise<void>;
 }
 
-export function useCategories(): UseCategoriesReturn {
+export function useCategories(params?: GetCategoriesParams): UseCategoriesReturn {
+  const queryClient = useQueryClient();
+  const queryKey = params ? [...categoriesQueryKey, params] : categoriesQueryKey;
+
   const query = useQuery({
-    queryKey: categoriesQueryKey,
-    queryFn: getCategories,
+    queryKey,
+    queryFn: () => getCategories(params),
     retry: false,
   });
 
@@ -33,7 +36,7 @@ export function useCategories(): UseCategoriesReturn {
     isLoading: query.isLoading,
     error: getQueryError(query.error),
     refreshCategories: async () => {
-      await query.refetch();
+      await queryClient.invalidateQueries({ queryKey: categoriesQueryKey });
     },
   };
 }
