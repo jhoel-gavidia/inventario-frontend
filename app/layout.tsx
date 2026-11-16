@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "R&S Jhoelito",
+  title: "Mecánica",
   description: "Sistema de gestión de inventario",
 };
 

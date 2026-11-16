@@ -86,7 +86,7 @@ return (
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight text-on-surface">
-            R&S Jhoelito
+            MECÁNICA R&S
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-secondary">
