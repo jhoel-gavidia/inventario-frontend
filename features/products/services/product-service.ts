@@ -4,8 +4,15 @@ import type {
   ProductRequest,
 } from "../types/product";
 
-export async function getProducts(): Promise<Product[]> {
-  const { data } = await api.get<Product[]>("/productos");
+export interface GetProductsParams {
+  search?: string;
+  estado?: boolean;
+  categoriaId?: number;
+  stockMaximo?: number;
+}
+
+export async function getProducts(params?: GetProductsParams): Promise<Product[]> {
+  const { data } = await api.get<Product[]>("/productos", { params });
 
   return data;
 }

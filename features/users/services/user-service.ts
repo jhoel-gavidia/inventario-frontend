@@ -2,11 +2,18 @@ import { api } from "@/lib/api/axios";
 import type {
   User,
   UserRequest,
+  UserRole,
   UserUpdateRequest,
 } from "../types/user";
 
-export async function getUsers(): Promise<User[]> {
-  const { data } = await api.get<User[]>("/usuarios");
+export interface GetUsersParams {
+  search?: string;
+  rol?: UserRole;
+  estado?: boolean;
+}
+
+export async function getUsers(params?: GetUsersParams): Promise<User[]> {
+  const { data } = await api.get<User[]>("/usuarios", { params });
   return data;
 }
 
