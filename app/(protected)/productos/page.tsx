@@ -22,6 +22,12 @@ const currencyFormatter = new Intl.NumberFormat("es-PE", {
   currency: "PEN",
 });
 
+function getStatusParam(status: string): boolean | undefined {
+  if (status === "ACTIVE") return true;
+  if (status === "INACTIVE") return false;
+  return undefined;
+}
+
 export default function ProductosPage() {
   return (
     <Suspense fallback={null}>
@@ -33,33 +39,41 @@ export default function ProductosPage() {
 function ProductosPageContent() {
   const searchParams = useSearchParams();
 
+  const [search, setSearch] = useState(searchParams.get("search") ?? "");
+  const [category, setCategory] = useState(searchParams.get("categoria") ?? "ALL");
+  const [stockStatus, setStockStatus] = useState("ALL");
+  const [status, setStatus] = useState("ACTIVE");
+
+  const statusParam = useMemo(() => getStatusParam(status), [status]);
+
+  const {
+    products: allProducts,
+    isLoading: isLoadingAllProducts,
+    error: allProductsError,
+    refreshProducts: refreshAllProducts,
+  } = useProducts();
+
   const {
     products,
     isLoading: isLoadingProducts,
     error: productsError,
     refreshProducts,
-  } = useProducts();
+  } = useProducts(statusParam === undefined ? undefined : { estado: statusParam });
+
   const { saveProduct } = useSaveProduct();
   const {
     categories,
     isLoading: isLoadingCategories,
     error: categoriesError,
     refreshCategories,
-  } = useCategories();
+  } = useCategories({ estado: true });
 
   const isLoading = isLoadingProducts || isLoadingCategories;
   const error = productsError ?? categoriesError;
 
   async function handleRetry() {
-    await Promise.all([refreshProducts(), refreshCategories()]);
+    await Promise.all([refreshProducts(), refreshAllProducts(), refreshCategories()]);
   }
-
-  const [search, setSearch] = useState(
-    searchParams.get("search") ?? "",
-  );
-  const [category, setCategory] = useState("ALL");
-  const [stockStatus, setStockStatus] = useState("ALL");
-  const [status, setStatus] = useState("ALL");
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -88,31 +102,21 @@ function ProductosPageContent() {
         (stockStatus === "IN_STOCK" && product.stockActual > 0) ||
         (stockStatus === "OUT_OF_STOCK" && product.stockActual === 0);
 
-      const matchesStatus =
-        status === "ALL" ||
-        (status === "ACTIVE" && product.estado) ||
-        (status === "INACTIVE" && !product.estado);
-
-      return matchesSearch && matchesCategory && matchesStock && matchesStatus;
+      return matchesSearch && matchesCategory && matchesStock;
     });
-  }, [products, search, category, stockStatus, status]);
+  }, [products, search, category, stockStatus]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProducts.length / PAGE_SIZE),
-  );
-
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
   const paginatedProducts = useMemo(() => {
     const start = (safeCurrentPage - 1) * PAGE_SIZE;
-
     return filteredProducts.slice(start, start + PAGE_SIZE);
   }, [filteredProducts, safeCurrentPage]);
 
   const activeProducts = useMemo(
-    () => products.filter((product) => product.estado),
-    [products],
+    () => allProducts.filter((product) => product.estado),
+    [allProducts],
   );
 
   const totalInventoryValue = useMemo(
@@ -134,37 +138,32 @@ function ProductosPageContent() {
   );
 
   const outOfStock = useMemo(
-    () => products.filter((product) => product.stockActual === 0).length,
-    [products],
+    () => activeProducts.filter((product) => product.stockActual === 0).length,
+    [activeProducts],
   );
 
   const categoryDistribution = useMemo(() => {
     const stockByCategory = new Map<number, number>();
     let totalStock = 0;
 
-    for (const product of products) {
+    for (const product of activeProducts) {
       totalStock += product.stockActual;
       stockByCategory.set(
         product.categoriaId,
-        (stockByCategory.get(product.categoriaId) ?? 0) +
-          product.stockActual,
+        (stockByCategory.get(product.categoriaId) ?? 0) + product.stockActual,
       );
     }
 
-    return categories.map((category) => {
-      const stock = stockByCategory.get(category.id) ?? 0;
-
+    return categories.map((categoryItem) => {
+      const stock = stockByCategory.get(categoryItem.id) ?? 0;
       return {
-        id: category.id,
-        nombre: category.nombre,
+        id: categoryItem.id,
+        nombre: categoryItem.nombre,
         stock,
-        percentage:
-          totalStock > 0
-            ? Math.round((stock / totalStock) * 100)
-            : 0,
+        percentage: totalStock > 0 ? Math.round((stock / totalStock) * 100) : 0,
       };
     });
-  }, [products, categories]);
+  }, [activeProducts, categories]);
 
   function handleCreate() {
     setSelectedProduct(null);
@@ -190,19 +189,16 @@ function ProductosPageContent() {
     setSearch("");
     setCategory("ALL");
     setStockStatus("ALL");
-    setStatus("ALL");
+    setStatus("ACTIVE");
+    setCurrentPage(1);
   }
 
   return (
     <main className="min-h-full bg-background px-4 py-6 text-on-surface sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
-        {/* Header */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Productos
-            </h1>
-
+            <h1 className="text-2xl font-semibold tracking-tight">Productos</h1>
             <p className="mt-1 text-sm text-outline">
               Gestiona productos, precios y existencias del inventario.
             </p>
@@ -218,15 +214,13 @@ function ProductosPageContent() {
           </button>
         </div>
 
-        {/* KPIs */}
         <ProductStats
-          totalProducts={products.length}
+          totalProducts={allProducts.length}
           totalCategories={categories.length}
           outOfStock={outOfStock}
           inventoryValue={totalInventoryValue}
         />
 
-        {/* Filtros */}
         <div className="mt-6">
           <ProductFilters
             search={search}
@@ -236,24 +230,34 @@ function ProductosPageContent() {
             categories={categories}
             totalResults={filteredProducts.length}
             totalProducts={products.length}
-            onSearchChange={setSearch}
-            onCategoryChange={setCategory}
-            onStockStatusChange={setStockStatus}
-            onStatusChange={setStatus}
+            onSearchChange={(value) => {
+              setSearch(value);
+              setCurrentPage(1);
+            }}
+            onCategoryChange={(value) => {
+              setCategory(value);
+              setCurrentPage(1);
+            }}
+            onStockStatusChange={(value) => {
+              setStockStatus(value);
+              setCurrentPage(1);
+            }}
+            onStatusChange={(value) => {
+              setStatus(value);
+              setCurrentPage(1);
+            }}
             onClear={handleClearFilters}
           />
         </div>
 
-        {/* Tabla */}
         <div className="mt-6">
-          {isLoading ? (
+          {isLoading || isLoadingAllProducts ? (
             <div className="rounded-xl border border-line bg-white p-10 text-center text-sm text-outline">
               Cargando productos...
             </div>
-          ) : error ? (
+          ) : error || allProductsError ? (
             <div className="rounded-xl border border-line bg-white p-6 text-center">
-              <p className="text-sm font-medium text-error">{error}</p>
-
+              <p className="text-sm font-medium text-error">{error ?? allProductsError}</p>
               <button
                 type="button"
                 onClick={() => void handleRetry()}
@@ -277,14 +281,10 @@ function ProductosPageContent() {
           )}
         </div>
 
-        {/* Resumen inferior */}
         <section className="mt-6 grid gap-6 lg:grid-cols-2">
           <article className="rounded-xl border border-line bg-white p-5">
             <div className="mb-5">
-              <h2 className="font-semibold">
-                Distribución por categoría
-              </h2>
-
+              <h2 className="font-semibold">Distribución por categoría</h2>
               <p className="mt-1 text-xs text-outline">
                 Stock actual agrupado por categoría
               </p>
@@ -292,28 +292,20 @@ function ProductosPageContent() {
 
             <div className="space-y-4">
               {categoryDistribution.length === 0 ? (
-                <p className="text-sm text-outline">
-                  No hay categorías registradas.
-                </p>
+                <p className="text-sm text-outline">No hay categorías registradas.</p>
               ) : (
                 categoryDistribution.map((item) => (
                   <div key={item.id}>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-sm text-on-surface">
-                        {item.nombre}
-                      </span>
-
+                      <span className="text-sm text-on-surface">{item.nombre}</span>
                       <span className="text-xs text-outline">
                         {item.stock} uds. · {item.percentage}%
                       </span>
                     </div>
-
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-low">
                       <div
                         className="h-full rounded-full bg-primary-container"
-                        style={{
-                          width: `${item.percentage}%`,
-                        }}
+                        style={{ width: `${item.percentage}%` }}
                       />
                     </div>
                   </div>
@@ -325,26 +317,19 @@ function ProductosPageContent() {
           <article className="rounded-xl border border-line bg-white p-5">
             <div className="mb-5">
               <h2 className="font-semibold">Resumen económico</h2>
-
-              <p className="mt-1 text-xs text-outline">
-                Valor actual de las existencias
-              </p>
+              <p className="mt-1 text-xs text-outline">Valor actual de las existencias</p>
             </div>
 
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-outline">Valor de compra</span>
-
                 <span className="text-sm font-semibold text-on-surface">
                   {currencyFormatter.format(totalInventoryValue)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-sm text-outline">
-                  Valor potencial de venta
-                </span>
-
+                <span className="text-sm text-outline">Valor potencial de venta</span>
                 <span className="text-sm font-semibold text-on-surface">
                   {currencyFormatter.format(projectedSalesValue)}
                 </span>
@@ -352,14 +337,9 @@ function ProductosPageContent() {
 
               <div className="border-t border-line-soft pt-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-on-surface">
-                    Margen potencial
-                  </span>
-
+                  <span className="text-sm font-medium text-on-surface">Margen potencial</span>
                   <span className="text-sm font-semibold text-primary-container">
-                    {currencyFormatter.format(
-                      projectedSalesValue - totalInventoryValue,
-                    )}
+                    {currencyFormatter.format(projectedSalesValue - totalInventoryValue)}
                   </span>
                 </div>
               </div>
@@ -367,11 +347,9 @@ function ProductosPageContent() {
           </article>
         </section>
 
-        {/* Auditoría */}
         <section className="mt-6 rounded-xl border border-line bg-white p-5">
           <div>
             <h2 className="font-semibold">Auditoría</h2>
-
             <p className="mt-1 text-xs text-outline">
               Las operaciones de inventario se registran automáticamente.
             </p>

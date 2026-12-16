@@ -50,7 +50,7 @@ function MovimientosPageContent() {
         ? "ENTRADA"
         : undefined;
 
-  const { products } = useProducts();
+  const { products } = useProducts({ estado: true });
 
   const [filter, setFilter] = useState<"TODOS" | MovementType>("TODOS");
   const [search, setSearch] = useState("");

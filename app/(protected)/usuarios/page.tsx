@@ -8,10 +8,9 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { UserForm } from "@/features/users/components/UserForm";
 import { UserRolesSummary } from "@/features/users/components/UserRolesSummary";
 import { UserStats } from "@/features/users/components/UserStats";
-import { UserTable } from "@/features/users/components/UserTable";
+import { UserTable, type StatusFilter } from "@/features/users/components/UserTable";
 
 import { useUsers } from "@/features/users/hooks/use-users";
-
 import { useSaveUser } from "@/features/users/hooks/use-save-user";
 
 import type {
@@ -20,21 +19,25 @@ import type {
   UserUpdateRequest,
 } from "@/features/users/types/user";
 
+function getStatusParam(status: StatusFilter): boolean | undefined {
+  if (status === "ACTIVE") return true;
+  if (status === "INACTIVE") return false;
+  return undefined;
+}
+
 export default function UsuariosPage() {
-  const {
-    users,
-    isLoading,
-    error,
-    refreshUsers,
-  } = useUsers();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const estado = getStatusParam(statusFilter);
+
+  const { users, isLoading, error, refreshUsers } = useUsers(
+    estado === undefined ? undefined : { estado },
+  );
+  const { users: allUsers } = useUsers();
 
   const { saveUser } = useSaveUser();
 
-  const [selectedUser, setSelectedUser] =
-    useState<User | null>(null);
-
-  const [isFormOpen, setIsFormOpen] =
-    useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
   function handleNewUser() {
     setSelectedUser(null);
@@ -51,15 +54,9 @@ export default function UsuariosPage() {
     setIsFormOpen(false);
   }
 
-  async function handleSaveUser(
-    data: UserRequest | UserUpdateRequest,
-  ) {
+  async function handleSaveUser(data: UserRequest | UserUpdateRequest) {
     try {
-      await saveUser({
-        user: selectedUser,
-        data,
-      });
-
+      await saveUser({ user: selectedUser, data });
       setSelectedUser(null);
       setIsFormOpen(false);
     } catch (error) {
@@ -74,9 +71,7 @@ export default function UsuariosPage() {
     }
   }
 
-  async function handleToggleStatus(
-    user: User,
-  ): Promise<void> {
+  async function handleToggleStatus(user: User): Promise<void> {
     try {
       await saveUser({
         user,
@@ -101,17 +96,10 @@ export default function UsuariosPage() {
   return (
     <main className="min-h-full bg-background px-4 py-6 text-on-surface sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
-
-        {/* Header */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Usuarios
-            </h1>
-
-            <p className="mt-1 text-sm text-outline">
-              Cuentas y accesos al sistema.
-            </p>
+            <h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
+            <p className="mt-1 text-sm text-outline">Cuentas y accesos al sistema.</p>
           </div>
 
           <button
@@ -124,13 +112,9 @@ export default function UsuariosPage() {
           </button>
         </div>
 
-        {/* KPIs */}
-        <UserStats users={users} />
+        <UserStats users={allUsers} />
 
-        {/* Workspace */}
         <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-
-          {/* Tabla */}
           <UserTable
             users={users}
             isLoading={isLoading}
@@ -138,15 +122,14 @@ export default function UsuariosPage() {
             onToggleStatus={handleToggleStatus}
             onEdit={handleEditUser}
             onRetry={refreshUsers}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
           />
 
-          {/* Resumen de roles */}
-          <UserRolesSummary users={users} />
-
+          <UserRolesSummary users={allUsers} />
         </div>
       </div>
 
-      {/* Modal crear / editar usuario */}
       {isFormOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/40 p-4 backdrop-blur-sm"

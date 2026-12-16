@@ -5,9 +5,7 @@ import { useCategories } from "@/features/categories/hooks/use-categories";
 import { useAllMovements } from "@/features/movements/hooks/use-movements";
 import type { Product } from "@/features/products/types/product";
 import type { Category } from "../../categories/types/category";
-
 import type { Movement } from "@/features/movements/types/movement";
-
 import type { DashboardStats } from "../types/dashboard";
 
 function buildDashboardStats(
@@ -15,55 +13,32 @@ function buildDashboardStats(
   categories: Category[],
   movements: Movement[],
 ): DashboardStats {
-  const categoryMap = new Map(
-    categories.map((category) => [category.id, category]),
-  );
-
+  const categoryMap = new Map(categories.map((category) => [category.id, category]));
   const categoryCountMap = new Map<number, number>();
 
   for (const product of products) {
+    if (!product.estado) continue;
     const currentCount = categoryCountMap.get(product.categoriaId) ?? 0;
-
     categoryCountMap.set(product.categoriaId, currentCount + 1);
   }
 
   const categoryStats = Array.from(categoryCountMap.entries())
     .map(([categoryId, productCount]) => {
       const category = categoryMap.get(categoryId);
-
-      if (!category) {
-        return null;
-      }
-
-      return {
-        category,
-        productCount,
-      };
+      if (!category) return null;
+      return { category, productCount };
     })
-    .filter(
-      (
-        item,
-      ): item is {
-        category: Category;
-        productCount: number;
-      } => item !== null,
-    )
+    .filter((item): item is { category: Category; productCount: number } => item !== null)
     .sort((a, b) => b.productCount - a.productCount);
 
-  const totalStock = products.reduce(
-    (total, product) => total + product.stockActual,
-    0,
-  );
+  const activeProducts = products.filter((product) => product.estado);
+  const totalStock = activeProducts.reduce((total, product) => total + product.stockActual, 0);
 
   const totalEntries = movements
     .filter((movement) => movement.tipo === "ENTRADA")
     .reduce(
       (total, movement) =>
-        total +
-        movement.detalles.reduce(
-          (movementTotal, detail) => movementTotal + detail.cantidad,
-          0,
-        ),
+        total + movement.detalles.reduce((movementTotal, detail) => movementTotal + detail.cantidad, 0),
       0,
     );
 
@@ -71,40 +46,25 @@ function buildDashboardStats(
     .filter((movement) => movement.tipo === "SALIDA")
     .reduce(
       (total, movement) =>
-        total +
-        movement.detalles.reduce(
-          (movementTotal, detail) => movementTotal + detail.cantidad,
-          0,
-        ),
+        total + movement.detalles.reduce((movementTotal, detail) => movementTotal + detail.cantidad, 0),
       0,
     );
 
-  const activeProducts = products.filter((product) => product.estado);
-
-  const productsInStock = activeProducts.filter(
-    (product) => product.stockActual > 0,
-  );
-
-  const productsOutOfStock = activeProducts.filter(
-    (product) => product.stockActual === 0,
-  );
-
+  const productsInStock = activeProducts.filter((product) => product.stockActual > 0);
+  const productsOutOfStock = activeProducts.filter((product) => product.stockActual === 0);
   const attentionProducts = productsOutOfStock.slice(0, 5);
-
   const recentMovements = [...movements].sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime(),
   );
 
   return {
-    totalProducts: products.length,
+    totalProducts: activeProducts.length,
     totalStock,
     totalEntries,
     totalExits,
-
     productsInStock: productsInStock.length,
     productsOutOfStock: productsOutOfStock.length,
     inactiveProducts: products.filter((product) => !product.estado).length,
-
     categoryStats,
     attentionProducts,
     recentMovements,
@@ -113,7 +73,7 @@ function buildDashboardStats(
 
 export function useDashboard() {
   const productsQuery = useProducts();
-  const categoriesQuery = useCategories();
+  const categoriesQuery = useCategories({ estado: true });
   const movementsQuery = useAllMovements();
 
   const stats = buildDashboardStats(
@@ -123,9 +83,7 @@ export function useDashboard() {
   );
 
   const isLoading =
-    productsQuery.isLoading ||
-    categoriesQuery.isLoading ||
-    movementsQuery.isLoading;
+    productsQuery.isLoading || categoriesQuery.isLoading || movementsQuery.isLoading;
 
   const error =
     productsQuery.error || categoriesQuery.error || movementsQuery.error

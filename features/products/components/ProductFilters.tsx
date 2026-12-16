@@ -1,5 +1,3 @@
-"use client";
-
 import { Search, SlidersHorizontal, X } from "lucide-react";
 
 import type { Category } from "@/features/categories/types/category";
@@ -40,7 +38,7 @@ export function ProductFilters({
     search.trim() !== "" ||
     category !== "ALL" ||
     stockStatus !== "ALL" ||
-    status !== "ALL";
+    status !== "ACTIVE";
 
   const inputClassName =
     "h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-on-surface outline-none transition focus:border-primary-container focus:ring-2 focus:ring-primary-container/10";
