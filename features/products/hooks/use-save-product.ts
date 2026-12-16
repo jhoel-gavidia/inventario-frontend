@@ -13,11 +13,18 @@ import { productsQueryKey } from "./use-products";
 import type {
   Product,
   ProductRequest,
+  ProductUpdateRequest,
 } from "../types/product";
 
 interface SaveProductInput {
   product: Product | null;
   data: ProductRequest;
+}
+
+function toUpdateRequest(data: ProductRequest): ProductUpdateRequest {
+  const { stockInicial: _stockInicial, ...request } = data;
+  void _stockInicial;
+  return request;
 }
 
 export function useSaveProduct() {
@@ -26,7 +33,7 @@ export function useSaveProduct() {
   const mutation = useMutation({
     mutationFn: ({ product, data }: SaveProductInput) =>
       product
-        ? updateProduct(product.id, data)
+        ? updateProduct(product.id, toUpdateRequest(data))
         : createProduct(data),
     onSuccess: () =>
       queryClient.invalidateQueries({
