@@ -4,6 +4,7 @@ import { PackagePlus } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { getApiErrorMessage } from "@/lib/api/errors";
 import { ProductDrawer } from "@/features/products/components/ProductDrawer";
 import { ProductFilters } from "@/features/products/components/ProductFilters";
 import { ProductStats } from "@/features/products/components/ProductStats";
@@ -11,6 +12,9 @@ import { ProductTable } from "@/features/products/components/ProductTable";
 import { useProducts } from "@/features/products/hooks/use-products";
 import { useSaveProduct } from "@/features/products/hooks/use-save-product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { deleteProduct, updateProduct } from "@/features/products/services/product-service";
+import { useQueryClient } from "@tanstack/react-query";
+import { productsQueryKey } from "@/features/products/hooks/use-products";
 
 import { MovementModal } from "@/features/products/components/MovementModal";
 import type { Product, ProductRequest } from "@/features/products/types/product";
@@ -38,11 +42,13 @@ export default function ProductosPage() {
 
 function ProductosPageContent() {
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [category, setCategory] = useState(searchParams.get("categoria") ?? "ALL");
   const [stockStatus, setStockStatus] = useState("ALL");
   const [status, setStatus] = useState("ACTIVE");
+  const [processingId, setProcessingId] = useState<number | null>(null);
 
   const statusParam = useMemo(() => getStatusParam(status), [status]);
 
@@ -185,6 +191,42 @@ function ProductosPageContent() {
     setDrawerOpen(false);
   }
 
+  async function handleToggleProductStatus(product: Product) {
+    const actionLabel = product.estado ? "desactivar" : "activar";
+    const confirmed = window.confirm(
+      `¿Seguro que deseas ${actionLabel} el producto "${product.nombre}" (${product.codigo})?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setProcessingId(product.id);
+      if (product.estado) {
+        await deleteProduct(product.id);
+      } else {
+        await updateProduct(product.id, {
+          codigo: product.codigo,
+          nombre: product.nombre,
+          categoriaId: product.categoriaId,
+          precioCompra: product.precioCompra,
+          precioVenta: product.precioVenta,
+          estado: true,
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: productsQueryKey });
+    } catch (error) {
+      alert(
+        getApiErrorMessage(
+          error,
+          product.estado
+            ? "No se pudo desactivar el producto."
+            : "No se pudo activar el producto.",
+        ),
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  }
+
   function handleClearFilters() {
     setSearch("");
     setCategory("ALL");
@@ -277,6 +319,8 @@ function ProductosPageContent() {
               onPageChange={setCurrentPage}
               onEdit={handleEdit}
               onMovement={handleMovement}
+              onToggleStatus={(product) => void handleToggleProductStatus(product)}
+              processingId={processingId}
             />
           )}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Edit3, PackageOpen } from "lucide-react";
+import { ArrowLeftRight, Edit3, PackageOpen, Power, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import type { Category } from "@/features/categories/types/category";
 import type { Product } from "../types/product";
@@ -19,6 +19,8 @@ interface ProductTableProps {
   onPageChange: (page: number) => void;
   onEdit: (product: Product) => void;
   onMovement: (product: Product) => void;
+  onToggleStatus: (product: Product) => void;
+  processingId?: number | null;
 }
 
 const currencyFormatter = new Intl.NumberFormat("es-PE", {
@@ -36,6 +38,8 @@ export function ProductTable({
   onPageChange,
   onEdit,
   onMovement,
+  onToggleStatus,
+  processingId = null,
 }: ProductTableProps) {
   const categoryMap = useMemo(
     () =>
@@ -52,30 +56,13 @@ export function ProductTable({
           <thead>
             <tr className="border-b border-line-soft text-xs uppercase tracking-wide text-outline">
               <th className="px-5 py-3 font-medium">SKU</th>
-
               <th className="px-5 py-3 font-medium">Repuesto</th>
-
               <th className="px-5 py-3 font-medium">Categoría</th>
-
-              <th className="px-5 py-3 text-right font-medium">
-                Compra
-              </th>
-
-              <th className="px-5 py-3 text-right font-medium">
-                Venta
-              </th>
-
-              <th className="px-5 py-3 text-center font-medium">
-                Stock
-              </th>
-
-              <th className="px-5 py-3 text-center font-medium">
-                Estado
-              </th>
-
-              <th className="px-5 py-3 text-right font-medium">
-                Acciones
-              </th>
+              <th className="px-5 py-3 text-right font-medium">Compra</th>
+              <th className="px-5 py-3 text-right font-medium">Venta</th>
+              <th className="px-5 py-3 text-center font-medium">Stock</th>
+              <th className="px-5 py-3 text-center font-medium">Estado</th>
+              <th className="px-5 py-3 text-right font-medium">Acciones</th>
             </tr>
           </thead>
 
@@ -88,42 +75,29 @@ export function ProductTable({
                       <PackageOpen size={18} />
                     </div>
 
-                    <p className="text-sm font-medium">
-                      No se encontraron productos
-                    </p>
-
+                    <p className="text-sm font-medium">No se encontraron productos</p>
                     <p className="mt-1 text-xs text-outline">
-                      No hay productos que coincidan con los filtros
-                      seleccionados.
+                      No hay productos que coincidan con los filtros seleccionados.
                     </p>
                   </div>
                 </td>
               </tr>
             ) : (
               products.map((product) => {
-                const categoryName =
-                  categoryMap.get(product.categoriaId) ?? "Sin categoría";
-
+                const categoryName = categoryMap.get(product.categoriaId) ?? "Sin categoría";
                 const isOutOfStock = product.stockActual === 0;
+                const isProcessing = processingId === product.id;
 
                 return (
-                  <tr
-                    key={product.id}
-                    className="transition hover:bg-surface-hover"
-                  >
+                  <tr key={product.id} className="transition hover:bg-surface-hover">
                     <td className="px-5 py-4 font-mono text-xs font-medium text-outline">
                       {product.codigo}
                     </td>
 
                     <td className="px-5 py-4">
                       <div>
-                        <p className="text-sm font-semibold text-on-surface">
-                          {product.nombre}
-                        </p>
-
-                        <p className="mt-0.5 text-xs text-outline">
-                          ID #{product.id}
-                        </p>
+                        <p className="text-sm font-semibold text-on-surface">{product.nombre}</p>
+                        <p className="mt-0.5 text-xs text-outline">ID #{product.id}</p>
                       </div>
                     </td>
 
@@ -135,17 +109,13 @@ export function ProductTable({
 
                     <td className="px-5 py-4 text-right">
                       <span className="text-sm text-outline">
-                        {currencyFormatter.format(
-                          product.precioCompra
-                        )}
+                        {currencyFormatter.format(product.precioCompra)}
                       </span>
                     </td>
 
                     <td className="px-5 py-4 text-right">
                       <span className="text-sm font-semibold text-on-surface">
-                        {currencyFormatter.format(
-                          product.precioVenta
-                        )}
+                        {currencyFormatter.format(product.precioVenta)}
                       </span>
                     </td>
 
@@ -183,6 +153,27 @@ export function ProductTable({
                           className="rounded-lg p-2 text-outline transition hover:bg-surface-container-low hover:text-primary-container"
                         >
                           <Edit3 size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onToggleStatus(product)}
+                          disabled={isProcessing}
+                          title={product.estado ? "Desactivar producto" : "Activar producto"}
+                          aria-label={product.estado ? `Desactivar ${product.nombre}` : `Activar ${product.nombre}`}
+                          className={`rounded-lg p-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                            product.estado
+                              ? "text-outline hover:bg-error-container hover:text-error"
+                              : "text-outline hover:bg-success-container hover:text-success"
+                          }`}
+                        >
+                          {isProcessing ? (
+                            <span className="block h-4 w-4 animate-spin rounded-full border-2 border-line border-t-primary-container" />
+                          ) : product.estado ? (
+                            <Power size={16} />
+                          ) : (
+                            <RotateCcw size={16} />
+                          )}
                         </button>
 
                         <button
