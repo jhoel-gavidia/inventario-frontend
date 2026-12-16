@@ -24,10 +24,10 @@ Aplicación web para la gestión de inventario de un taller de repuestos. Incluy
 
 - **Autenticación con cookie HTTP-only**: el token JWT nunca se expone en el cliente. El login maneja el rate-limit (`429`) y las vistas privadas redirigen al login cuando la sesión expira (`401`/`403`).
 - **Dashboard operativo**: KPIs (total de productos, stock disponible, entradas y salidas), distribución de productos por categoría, panel de atención (productos sin stock), actividad reciente y accesos rápidos.
-- **Productos**: listado con búsqueda y filtro por categoría, paginación, creación y edición en un panel lateral (drawer) con cálculo de margen y alerta de margen negativo.
-- **Categorías**: CRUD completo, búsqueda, estadísticas y exportación a CSV.
+- **Productos**: listado con búsqueda y filtros (categoría, stock y estado), paginación, creación/edición en panel lateral (drawer), cálculo de margen y activación/desactivación (eliminación lógica).
+- **Categorías**: CRUD completo, búsqueda, estadísticas y exportación a CSV (listado operativo de categorías activas).
 - **Movimientos**: registro de entradas y salidas con múltiples detalles, historial filtrable por tipo y búsqueda, y métricas del día (entradas, salidas, balance).
-- **Usuarios** *(solo ADMIN)*: CRUD de usuarios, asignación de roles y resumen por rol.
+- **Usuarios** *(solo ADMIN)*: CRUD de usuarios, asignación de roles, filtro por estado y resumen por rol.
 - **Auditoría** *(solo ADMIN)*: listado paginado de cambios, filtros (búsqueda, entidad, acción, fecha), inspector de diferencias antes/después y exportación a CSV.
 - **Páginas propias** de error y de 404.
 - **Design system** centralizado en tokens de Tailwind (`globals.css`), con modo claro y paleta semántica (primary, surface, success, error, warning, etc.).
