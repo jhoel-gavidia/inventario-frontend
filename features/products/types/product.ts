@@ -18,3 +18,12 @@ export interface ProductRequest {
   stockInicial: number;
   estado: boolean;
 }
+
+export interface ProductUpdateRequest {
+  codigo: string;
+  nombre: string;
+  categoriaId: number;
+  precioCompra: number;
+  precioVenta: number;
+  estado: boolean;
+}

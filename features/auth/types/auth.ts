@@ -6,6 +6,8 @@ export interface LoginRequest {
 }
 
 export interface SessionUser {
+  id: number;
   username: string;
   rol: UserRole;
+  estado: boolean;
 }

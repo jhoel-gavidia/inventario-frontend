@@ -2,6 +2,7 @@ import { api } from "@/lib/api/axios";
 import type {
   Product,
   ProductRequest,
+  ProductUpdateRequest,
 } from "../types/product";
 
 export interface GetProductsParams {
@@ -30,7 +31,7 @@ export async function createProduct(
 
 export async function updateProduct(
   id: number,
-  request: ProductRequest
+  request: ProductUpdateRequest
 ): Promise<Product> {
   const { data } = await api.put<Product>(
     `/productos/${id}`,
