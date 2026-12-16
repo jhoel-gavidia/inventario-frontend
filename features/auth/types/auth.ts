@@ -11,3 +11,8 @@ export interface SessionUser {
   rol: UserRole;
   estado: boolean;
 }
+
+export interface ChangePasswordRequest {
+  passwordActual: string;
+  passwordNueva: string;
+}
